@@ -1,9 +1,27 @@
-import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import { useEffect, useState } from 'react';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { d20Images, d6Images } from '../data/diceImages';
+
 
 // Display
 export default function HomeScreen() {
+
+  useEffect(() => {
+  async function setupAudio() {
+    try {
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+      });
+      console.log('Audio setup successful');
+    } catch (error) {
+      console.log('Audio setup failed:', error);
+    }
+  }
+
+  void setupAudio();
+}, []);
+
   {/* state for the dice roll value */}
   const [roll, setRoll] = useState(20);
   /* state for the type of dice */
@@ -16,16 +34,41 @@ export default function HomeScreen() {
   const [menuVisible, setMenuVisible] = useState(false);
   /* function to select a dice type */
   function selectDice(sides: number) {
+    void playButtonSound();
     setDiceType(sides);
     setRoll(sides);
     setMenuVisible(false);
+  }
+  /* audio player for the dice roll sound */
+  const diceSound = useAudioPlayer(
+    require('../../assets/sounds/diceRoll.mp3')
+  );
+  /* audio player for the button press sound */
+  const buttonSound = useAudioPlayer(
+    require('../../assets/sounds/buttonPress.mp3')
+  );
+  /* function to play the dice roll sound */
+  async function playDiceSound() {
+    await diceSound.seekTo(0);
+    diceSound.play();
+  }
+  /* function to play the button press sound */
+  async function playButtonSound() {
+    await buttonSound.seekTo(0);
+    buttonSound.play();
+  }
+  function rollDice() {
+    void playDiceSound();
+
+    const newRoll = Math.floor(Math.random() * diceType) + 1;
+    setRoll(newRoll);
   }
 
   return (
     <View style={styles.container}>
       {/* background image */}
       <Image
-        source={require('C:/Users/hanch/diceroll-app/assets/images/background.png')}
+        source={require('../../assets/images/background.png')}
         style={styles.background}
       />
 
@@ -38,15 +81,21 @@ export default function HomeScreen() {
 
       {/* roll dice button */}
       <Pressable
-        style={styles.rerollButton}
-        onPress={() => {
-          const newRoll = Math.floor(Math.random() * diceType) + 1;
-          setRoll(newRoll);
-          Alert.alert('Reroll', `You rolled a ${newRoll}!`);
-        }}
+        style={({ pressed }) => [
+          styles.rerollButton,
+          styles.buttonShadow,
+          {
+            transform: [
+              { translateY: pressed ? 4 : 0 },
+              { scale: pressed ? 0.97 : 1 },
+            ],
+            opacity: pressed ? 0.9 : 1,
+          },
+        ]}
+        onPress={rollDice}
       >
         <Image
-          source={require('C:/Users/hanch/diceroll-app/assets/images/rerollButton.png')}
+          source={require('../../assets/images/rerollButton.png')}
           style={{ width: '100%', height: '100%' }}
           resizeMode="contain"
         />
@@ -54,11 +103,24 @@ export default function HomeScreen() {
       
       {/* change dice button */}
       <Pressable
-        style={styles.changeDiceButton}
-        onPress={() => setMenuVisible(true)}
+        style={({ pressed }) => [
+        styles.changeDiceButton,
+        styles.buttonShadow,
+        {
+          transform: [
+            { translateY: pressed ? 4 : 0 },
+            { scale: pressed ? 0.97 : 1 },
+          ],
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+        onPress={() => {
+          void playButtonSound();
+          setMenuVisible(true);
+        }}
       >
         <Image
-          source={require('C:/Users/hanch/diceroll-app/assets/images/changeDiceButton.png')}
+          source={require('../../assets/images/changeDiceButton.png')}
           style={{ width: '100%', height: '100%' }}
           resizeMode="contain"
         />
@@ -115,6 +177,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: 200,
     height: 200,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 8,
   },
   rerollButton: {
     position: 'absolute',
@@ -146,5 +213,12 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: '#3B4F48',
     padding: 15,
+  },
+  buttonShadow: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 5,
   },
 });
